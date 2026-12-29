@@ -1,0 +1,11 @@
+bin/
+obj/
+build/
+.vs/
+*.user
+Local.props
+*.dll
+*.zip
+*.log
+*.sav
+*.sav.bak

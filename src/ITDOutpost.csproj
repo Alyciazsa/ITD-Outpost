@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DebugType>none</DebugType>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>ITDOutpost</AssemblyName>
+    <RootNamespace>ITDOutpost</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <NoWarn>MSB3277;CS1701;CS1702</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="data\Translation.txt" LogicalName="Translation.txt" />
+    <Compile Include="..\shared\*.cs" LinkBase="Shared" />
+    <Reference Include="$(Fx)\System*.dll;$(Fx)\mscorlib.dll;$(Fx)\Microsoft.Win32.Primitives.dll;$(Fx)\netstandard.dll" Private="false" />
+    <Reference Include="$(GameDir)\MelonLoader\net6\MelonLoader.dll;$(GameDir)\MelonLoader\net6\0Harmony.dll;$(GameDir)\MelonLoader\net6\Il2CppInterop.Runtime.dll;$(GameDir)\MelonLoader\net6\Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(GameDir)\MelonLoader\Il2CppAssemblies\*.dll" Private="false" />
+  </ItemGroup>
+</Project>

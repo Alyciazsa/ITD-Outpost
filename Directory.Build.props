@@ -1,0 +1,8 @@
+<Project>
+  <!-- Where the game and the .NET 6 runtime are. To change it make a file Local.props next to this one, with the same two lines. Git ignores it. -->
+  <PropertyGroup>
+    <GameDir>C:\Program Files (x86)\Steam\steamapps\common\Into the Dead Our Darkest Days</GameDir>
+    <Fx>$(ProgramW6432)\dotnet\shared\Microsoft.NETCore.App\6.0.36</Fx>
+  </PropertyGroup>
+  <Import Project="Local.props" Condition="Exists('$(MSBuildThisFileDirectory)Local.props')" />
+</Project>

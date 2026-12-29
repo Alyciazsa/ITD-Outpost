@@ -1,0 +1,64 @@
+# Outpost by AlyciaX: every text of the mod, in Thai.
+#
+# How to make it speak your language:
+# 1. Copy this file and leave the copy in this folder. Its name has to begin with "Translation", for example "Translation French.txt".
+#    You can also change this file itself.
+# 2. Write your language behind "Language". The game has: English, French, German, Italian, Spanish, Portuguese, Russian,
+#    Japanese, Korean, Chinese simplified, Chinese traditional and Thai. The file is used when the game is set to it.
+#    For a language that the game doesn't have, write its name all the same: the file is then always used.
+# 3. Every line is "English : translation". Change only the right side.
+#    {0}, {1} and {2} stand for names, places, numbers or keys. Keep them, and put them where your language wants them.
+#    \n begins a new line.
+# 4. A line that you delete, or leave empty on the right side, stays English.
+# 5. Save it as UTF-8. The mod reads a changed file again when you open the map in the shelter.
+#    Lines with a mistake are left out. MelonLoader\Latest.log says which ones and why.
+
+Language : Thai
+
+
+# The tab on the map
+Outpost : ด่านหน้า
+Your outpost : ด่านหน้าของคุณ
+Can be an outpost : ตั้งเป็นด่านหน้าได้
+Set as outpost : ตั้งเป็นด่านหน้า
+Remove outpost : ยกเลิกด่านหน้า
+Call {0} back : เรียก {0} กลับมา
+One survivor can work here from your map table, and the places around it come into reach. : ส่งผู้รอดชีวิต 1 คนมาทำงานที่นี่ได้จากโต๊ะแผนที่ และจะไปสถานที่รอบ ๆ ที่นี่ได้ด้วย
+The places around it come into reach. There is nothing to work with here. : จะไปสถานที่รอบ ๆ ที่นี่ได้ แต่ที่นี่ไม่มีอะไรให้ใช้งาน
+The places around it are in reach. : ไปสถานที่รอบ ๆ ที่นี่ได้แล้ว
+Send one survivor from the map table. They need no scavenger place. : ส่งผู้รอดชีวิต 1 คนจากโต๊ะแผนที่ โดยไม่กินช่องของคนที่ออกหาของ
+{0} works here until the next phase. : {0} ทำงานอยู่ที่นี่จนถึงช่วงเวลาถัดไป
+You already have an outpost. A better map table allows a second one. : คุณมีด่านหน้าอยู่แล้ว อัปเกรดโต๊ะแผนที่เพื่อตั้งแห่งที่สอง
+You already have two outposts. : คุณมีด่านหน้าครบ 2 แห่งแล้ว
+Clear this place first, the same as for moving in. : ต้องเคลียร์ที่นี่ก่อน เหมือนตอนจะย้ายที่หลบภัย
+Only the host sets up outposts. : โฮสต์เท่านั้นที่ตั้งด่านหน้าได้
+
+# What a garden, a water collector or a distillery there is doing
+Not in use : ยังไม่ได้ใช้งาน
+Empty : ว่าง
+The work begins in this phase. : เริ่มทำงานในช่วงเวลานี้
+Ready. It comes home at the start of the next day. : เสร็จแล้ว ของจะถูกส่งกลับบ้านตอนเริ่มวันถัดไป
+1 in work. Ready after the next phase. : กำลังทำ 1 ช่อง เสร็จหลังช่วงเวลาถัดไป
+1 in work. Ready in {0} phases. : กำลังทำ 1 ช่อง เสร็จในอีก {0} ช่วงเวลา
+{0} in work. The first is ready after the next phase. : กำลังทำ {0} ช่อง ช่องแรกเสร็จหลังช่วงเวลาถัดไป
+{0} in work. The first is ready in {1} phases. : กำลังทำ {0} ช่อง ช่องแรกเสร็จในอีก {1} ช่วงเวลา
+
+# The question before an outpost is removed
+{0} comes back, and the costs are refunded. : {0} จะกลับมา และคืนสิ่งที่ใช้ไป
+What is already in work there is lost, and its costs are not refunded. : งานที่เริ่มทำไปแล้วจะหายไป และไม่คืนสิ่งที่ใช้ไป
+The house stays empty, and it can be your outpost again. : บ้านหลังนั้นจะยังว่างอยู่ และตั้งเป็นด่านหน้าได้อีก
+Remove : ยกเลิกด่านหน้า
+Keep : เก็บไว้
+
+# Two players, with Dead Together
+Call back and play {0} : เรียก {0} กลับมาแล้วเล่น
+{0} works at {1}. : {0} กำลังทำงานที่ {1}
+{0} works at {1} now. You are watching. Pick another one with the switch keys. : {0} ไปทำงานที่ {1} แล้ว ตอนนี้คุณกำลังดูอยู่ เลือกคนอื่นได้ด้วยปุ่มสลับตัวละคร
+Player 2 sent {0} to {1}. : ผู้เล่น 2 ส่ง {0} ไปที่ {1}
+{0} already works there. : {0} ทำงานอยู่ที่นั่นแล้ว
+Something else is in work there. : ช่องนั้นมีงานอื่นทำอยู่
+The materials for it are gone. : วัตถุดิบไม่พอแล้ว
+The host is planning there right now. Try again in a moment. : โฮสต์กำลังวางแผนที่นั่นอยู่ รอสักครู่แล้วลองใหม่
+The host does not answer. : โฮสต์ไม่ตอบกลับ
+That is not possible now. : ตอนนี้ยังทำไม่ได้
+Only the host can do that. : โฮสต์เท่านั้นที่ทำได้
