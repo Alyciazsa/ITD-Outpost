@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 (30 December 2026)
+
+- Fixed: zombies could come back to an outpost when the days got harder (from about day 20), and then nobody could move in. An outpost stays empty now
+- An outpost that already has new zombies in your save is empty again when you load the game
+- The people of a story mission still come. The ordinary zombies around them don't
+
 ## 1.0.1 (30 December 2026)
 
 - A click on an outpost opens its card on the **Outpost** tab

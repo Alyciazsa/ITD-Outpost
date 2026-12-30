@@ -93,7 +93,7 @@ namespace ITDOutpost
                 if (Same(kv.Key, home)) { marks.Remove(Mark); OutpostMod.Log.Msg($"You live in {PlaceName(kv.Key)} now, it is no outpost any more."); }
                 else posts.Add(kv.Key);
             }
-            posts.Sort((a, b) => G(a).CompareTo(G(b))); MakeRoom();
+            posts.Sort((a, b) => G(a).CompareTo(G(b))); MakeRoom(); QuietAfterLoading();
         }
 
         /// One outpost, two with the better map table.

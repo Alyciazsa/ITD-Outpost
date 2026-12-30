@@ -7,14 +7,14 @@ Works alone in single player, and with two players together with [Dead Together]
 
 | | |
 |---|---|
-| Version | 1.0.1 ([changelog](CHANGELOG.md)) |
+| Version | 1.0.2 ([changelog](CHANGELOG.md)) |
 | Game version | 0.20.1 |
 | Download | [ITDOutpost.dll](https://github.com/Alyciazsa/ITD-Outpost/releases/latest) under Releases, not on Nexus Mods yet |
 | Mod loader | MelonLoader 0.7.5 with the .NET 6 Desktop Runtime x64 |
 
 ## How it works
 
-1. **Clear a shelter** the way you do before moving there. It stays empty after that.
+1. **Clear a shelter** the way you do before moving there.
 2. **Open the map**, choose that shelter and open the new tab **Outpost**, next to Scavenge and Shelter. Press **Set as outpost**.
    You can have 1 outpost, and 2 when the Map Station is upgraded.
 3. **Choose the survivor you want to send**, open the map, and press **Garden**, **Water Collector** or **Distillery** in the tab. The same window opens as at home, with what this survivor can make: a survivor with Green Thumb gets the better plants.
@@ -27,7 +27,9 @@ Works alone in single player, and with two players together with [Dead Together]
 
 **Room for more survivors:** every shelter fits a number of survivors, and more than that brings trouble. Each outpost adds its own number to the shelter you live in. Example: Galaxy Zone Arcade fits 9, with Stanton & Sons Meats as an outpost it fits 17. If you remove the outpost, the room is gone again.
 
-**Moving in:** you can move to your outpost any time. What grows in its garden stays there. It is your home then, and no outpost any more.
+**No zombies:** new zombies don't get into an outpost, however many days pass. Every other shelter gets zombies again with time, as in the plain game, and so does your outpost after you remove it. Only a story mission can still bring its own people there.
+
+**Moving in:** an outpost is empty, so you can move there any time. What grows in its garden stays there. It is your home then, and no outpost any more. The home you left gets zombies at once, as in the plain game.
 
 ## Keys
 

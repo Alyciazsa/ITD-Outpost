@@ -25,7 +25,7 @@ namespace ITDOutpost
 
         internal static void Patch(HarmonyLib.Harmony h)
         {
-            harmony = h; PatchReach(h); PatchCard(h); PatchWork(h);
+            harmony = h; PatchReach(h); PatchQuiet(h); PatchCard(h); PatchWork(h);
             h.Patch(AccessTools.Method(typeof(InteractableAssignmentModule), nameof(InteractableAssignmentModule.DRS_Game_Environment_Interactable_Module_AssignmentModule_IInteractableAssignmentModule_CanInteract)), null, Mine(nameof(CanUsePostfix)));
             h.Patch(AccessTools.Method(typeof(SlotCharacterLocatorModule), nameof(SlotCharacterLocatorModule.DRS_Game_Environment_Interactable_Module_CharacterLocatorModule_ICharacterLocatorModule_GetOperatingLocator)), null, Mine(nameof(StandsPostfix)));
             h.Patch(AccessTools.Method(typeof(MapStation), nameof(MapStation.TryUnassignCharacter)), Mine(nameof(LeavesPrefix)));
