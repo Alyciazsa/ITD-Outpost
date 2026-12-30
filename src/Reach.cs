@@ -61,7 +61,7 @@ namespace ITDOutpost
         {
             try
             {
-                NoCircles(); Tongue.Look(); FindPosts(); RectTransform like = null; foreach (var x in __instance.m_mapObjectUIs) if (x?.TryCast<MapIconCurrentShelterUI>() is { } mine) like = mine.m_radius;
+                NoCircles(); Tongue.Look(); FindPosts(); ShowList(__instance); RectTransform like = null; foreach (var x in __instance.m_mapObjectUIs) if (x?.TryCast<MapIconCurrentShelterUI>() is { } mine) like = mine.m_radius;
                 if (like == null) { if (posts.Count > 0) OutpostMod.Log.Warning("The map has no circle to copy."); return; }
                 like.gameObject.SetActive(true); if (posts.Count == 0 || MapOf(home) is not { } from) return; // the game uses this sign again the next time
                 var parent = __instance.m_mapIconsParent; var big = like.lossyScale; var small = parent.lossyScale; var holes = new List<RectTransform>(); Vector2 last = default;

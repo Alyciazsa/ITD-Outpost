@@ -2,12 +2,12 @@
 
 ![The Outpost tab on the map](docs/outpost-tab.jpg)
 
-A second shelter that you don't live in, for *Into the Dead: Our Darkest Days*. One survivor works in its garden, water collector or distillery from your map table, and the places around it come into reach.
+A second shelter that you don't live in, for *Into the Dead: Our Darkest Days*. One survivor works in its garden, water collector or distillery from your map table, the places around it come into reach, and your shelter has room for more survivors.
 Works alone in single player, and with two players together with [Dead Together](https://github.com/Alyciazsa/Dead-Together).
 
 | | |
 |---|---|
-| Version | 1.0.0 ([changelog](CHANGELOG.md)) |
+| Version | 1.0.1 ([changelog](CHANGELOG.md)) |
 | Game version | 0.20.1 |
 | Download | not on Nexus Mods yet, see [Build it yourself](#build-it-yourself) |
 | Mod loader | MelonLoader 0.7.5 with the .NET 6 Desktop Runtime x64 |
@@ -22,6 +22,10 @@ Works alone in single player, and with two players together with [Dead Together]
 5. When it is ready, everything is in your store **at the start of the next Day**. The Day Log shows it.
 
 **Two circles on the map:** you can go scavenging in every place around the outpost, as if you lived there. A shelter without a garden can be an outpost too, for its circle.
+
+**Your outposts:** a card at the top left of the map lists them and shows what happens there. Click on one, and the map shows that shelter with its Outpost tab open. With a gamepad, go to the shelter on the map: the tab of an outpost opens by itself.
+
+**Room for more survivors:** every shelter fits a number of survivors, and more than that brings trouble. Each outpost adds its own number to the shelter you live in. Example: Galaxy Zone Arcade fits 9, with Stanton & Sons Meats as an outpost it fits 17. If you remove the outpost, the room is gone again.
 
 **Moving in:** you can move to your outpost any time. What grows in its garden stays there. It is your home then, and no outpost any more.
 

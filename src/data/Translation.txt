@@ -19,6 +19,8 @@ Language : Thai
 # The tab on the map
 Outpost : ด่านหน้า
 Your outpost : ด่านหน้าของคุณ
+Your outposts : ด่านหน้าของคุณ
++{0} to the survivor limit of your shelter : ที่หลบภัยรองรับผู้รอดชีวิตเพิ่มอีก {0} คน
 Can be an outpost : ตั้งเป็นด่านหน้าได้
 Set as outpost : ตั้งเป็นด่านหน้า
 Remove outpost : ยกเลิกด่านหน้า
@@ -30,12 +32,14 @@ Send one survivor from the map table. They need no scavenger place. : ส่ง�
 {0} works here until the next phase. : {0} ทำงานอยู่ที่นี่จนถึงช่วงเวลาถัดไป
 You already have an outpost. A better map table allows a second one. : คุณมีด่านหน้าอยู่แล้ว อัปเกรดโต๊ะแผนที่เพื่อตั้งแห่งที่สอง
 You already have two outposts. : คุณมีด่านหน้าครบ 2 แห่งแล้ว
+It adds {0} to the survivor limit of your shelter. : ที่หลบภัยของคุณจะรองรับผู้รอดชีวิตเพิ่มได้อีก {0} คน
 Clear this place first, the same as for moving in. : ต้องเคลียร์ที่นี่ก่อน เหมือนตอนจะย้ายที่หลบภัย
 Only the host sets up outposts. : โฮสต์เท่านั้นที่ตั้งด่านหน้าได้
 
 # What a garden, a water collector or a distillery there is doing
 Not in use : ยังไม่ได้ใช้งาน
 Empty : ว่าง
+Nothing in work. : ยังไม่ได้ทำอะไร
 The work begins in this phase. : เริ่มทำงานในช่วงเวลานี้
 Ready. It comes home at the start of the next day. : เสร็จแล้ว ของจะถูกส่งกลับบ้านตอนเริ่มวันถัดไป
 1 in work. Ready after the next phase. : กำลังทำ 1 ช่อง เสร็จหลังช่วงเวลาถัดไป

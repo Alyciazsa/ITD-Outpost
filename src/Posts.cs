@@ -85,15 +85,15 @@ namespace ITDOutpost
         {
             if (game == null && lookedForGame != Time.frameCount) { lookedForGame = Time.frameCount; game = UnityEngine.Object.FindAnyObjectByType(Il2CppType.Of<GameMain>())?.TryCast<GameMain>(); } // a loaded game asks before the next look
             nextPosts = Time.unscaledTime + .5f; posts.Clear();
-            if (Places is not { } all || all.m_locationModels == null) { postsOf = IntPtr.Zero; return; }
-            postsOf = all.Pointer; home = all.CurrentShelterLocationGuid; if (Nothing(home)) return;
+            if (Places is not { } all || all.m_locationModels == null) { postsOf = IntPtr.Zero; NoRoom(); return; }
+            postsOf = all.Pointer; home = all.CurrentShelterLocationGuid; if (Nothing(home)) { NoRoom(); return; }
             foreach (var kv in all.m_locationModels)
             {
                 if (kv.Value?.TryCast<LocationModel>()?.m_persistedEvents is not { } marks || marks.Count == 0 || !marks.Contains(Mark)) continue;
                 if (Same(kv.Key, home)) { marks.Remove(Mark); OutpostMod.Log.Msg($"You live in {PlaceName(kv.Key)} now, it is no outpost any more."); }
                 else posts.Add(kv.Key);
             }
-            posts.Sort((a, b) => G(a).CompareTo(G(b)));
+            posts.Sort((a, b) => G(a).CompareTo(G(b))); MakeRoom();
         }
 
         /// One outpost, two with the better map table.
@@ -174,7 +174,7 @@ namespace ITDOutpost
 
         internal static void Update()
         {
-            if (game == null) { posts.Clear(); if (Time.frameCount % 60 == 0) game = UnityEngine.Object.FindAnyObjectByType(Il2CppType.Of<GameMain>())?.TryCast<GameMain>(); return; }
+            if (game == null) { posts.Clear(); NoRoom(); if (Time.frameCount % 60 == 0) game = UnityEngine.Object.FindAnyObjectByType(Il2CppType.Of<GameMain>())?.TryCast<GameMain>(); return; }
             if (Time.unscaledTime >= nextPosts || (Places?.Pointer ?? IntPtr.Zero) != postsOf) FindPosts();
             FindOthers(); try { UpdateCoop(); } catch (Exception e) { OutpostMod.Complain("Co-op: " + e); } Popup.Update(); UpdateCard(); ITDShared.Ui.KeepLanguage();
         }

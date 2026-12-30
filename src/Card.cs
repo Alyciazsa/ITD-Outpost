@@ -21,7 +21,7 @@ namespace ITDOutpost
     {
         const float CardWide = 530f, Left0 = 40f, TextWide = 450f;
 
-        static LocationInfo card; static AnimatedToggle tab; static RectTransform page; static LayoutElement pageSize; static ASmartText title, body; static GameObject nursery;
+        static LocationInfo card; static AnimatedToggle tab; static RectTransform page; static LayoutElement pageSize; static ASmartText title, body; static GameObject nursery; static SerializableGuid opened;
         sealed class Row { internal RectTransform At; internal Image Icon; internal ASmartText Name, State; }
         static readonly List<Row> rows = new(); static readonly List<Button> buttons = new(); static readonly Action[] does = new Action[4];
 
@@ -34,15 +34,25 @@ namespace ITDOutpost
         {
             if (game == null || info == null || info.m_shelterTab == null) return; FindPosts(); if (card == null || card.Pointer != info.Pointer || tab == null || page == null) MakeCard(info);
             var place = info.m_locationId; bool may = ShelterOf(place) != null && !Same(place, home); if (tab.gameObject.activeSelf != may) tab.gameObject.SetActive(may);
+            if (!Same(place, opened)) { opened = place; if (may && IsPost(place)) OpenTab(info); }
             bool mine = may && tab.m_IsOn; if (may && tab.gameObject.activeInHierarchy) tab.Refresh(); page.gameObject.SetActive(mine); foreach (var b in buttons) if (!mine) b.gameObject.SetActive(false); if (!mine) return;
             if (info.m_scavengeGroup != null) info.m_scavengeGroup.SetActive(false); if (info.m_moveShelterInfo != null) info.m_moveShelterInfo.gameObject.SetActive(false); if (info.m_moveShelterButton != null) info.m_moveShelterButton.gameObject.SetActive(false); info.ToggleScavengeButtons(false, false);
             FillPage(place);
         }
 
+        /// An outpost shows its own tab first. The game has just chosen Shelter or Scavenge.
+        static void OpenTab(LocationInfo info)
+        {
+            tab.SetIsOnWithoutNotify(true); if (info.m_locationTabGroup is { } g && g != null) g._FirstToggle_k__BackingField = tab; // a group that wakes up later turns on its first tab
+            foreach (var x in new[] { info.m_scavengeTab, info.m_shelterTab }) if (x != null) { x.SetIsOnWithoutNotify(false); if (x.gameObject.activeInHierarchy) x.Refresh(); }
+        }
+
         /// The card without tabs is another place: the game doesn't ask for a page then.
         static void UpdateCard()
         {
-            bool open = page != null && card != null && page.gameObject.activeInHierarchy; UpdateKeys(open); if (page == null || card == null || !page.gameObject.activeSelf) return;
+            bool open = page != null && card != null && page.gameObject.activeInHierarchy; UpdateKeys(open); UpdateList();
+            if (card != null && (!card.gameObject.activeInHierarchy || card.m_locationTabGroup is { } t && t != null && !t.gameObject.activeSelf)) opened = default; // the next one is another place
+            if (page == null || card == null || !page.gameObject.activeSelf) return;
             if (card.m_locationTabGroup is { } g && g != null && !g.gameObject.activeSelf) { page.gameObject.SetActive(false); foreach (var b in buttons) b.gameObject.SetActive(false); }
         }
 
@@ -136,9 +146,10 @@ namespace ITDOutpost
                     No.Full => Most == 1 ? "You already have an outpost. A better map table allows a second one." : "You already have two outposts.",
                     _ => "Clear this place first, the same as for moving in.",
                 };
+                if (no == No.Nothing && !guest && RoomOf(place) is > 0 and var more) say += $"\nIt adds {more} to the survivor limit of your shelter.";
                 if (no == No.Nothing && !guest) todo.Add(("Set as outpost", () => { Found(place); DrawMapAgain(place); }));
             }
-            Ui.Fit(title, head, 24, TextWide); body.text = Tongue.T(say); Ui.Later(body, () => body.text = Tongue.T(say)); float y = 50f + Math.Max(24f, body.preferredHeight) + 14f; body.rectTransform.sizeDelta = new Vector2(TextWide, y - 64f);
+            Ui.Fit(title, head, 24, TextWide); void Say() => body.text = string.Join("\n", say.Split('\n').Select(Tongue.T)); Say(); Ui.Later(body, Say); float y = 50f + Math.Max(24f, body.preferredHeight) + 14f; body.rectTransform.sizeDelta = new Vector2(TextWide, y - 64f);
             for (int i = 0; i < rows.Count; i++)
             {
                 var r = rows[i]; r.At.gameObject.SetActive(i < all.Length); if (i >= all.Length) continue; r.At.anchoredPosition = new Vector2(Left0, -y); y += 56f;
