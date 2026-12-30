@@ -112,8 +112,8 @@ namespace ITDOutpost
         static string FacilityState(SerializableGuid place, Facility f)
         {
             var craft = CraftOf(place, f); int busy = 0, now = 0, next = int.MaxValue;
-            for (int i = 0; craft != null && i < craft.m_selectedOperationGuids.Count; i++) if (GrowsIn(craft, i) is { } x) { busy++; next = Math.Min(next, LeftOf(x)); } else if (Nothing(craft.m_selectedOperationGuids[i]) && i < craft.m_selectedExchangeGuids.Count && !Nothing(craft.m_selectedExchangeGuids[i])) now++;
-            if (busy == 0) return now > 0 ? "The work begins in this phase." : "Empty"; if (next <= 0) return "Ready. It comes home at the start of the next day.";
+            for (int i = 0; craft != null && i < craft.m_selectedOperationGuids.Count; i++) if (GrowsIn(craft, i) is { } x) { busy++; next = Math.Min(next, LeftOf(x)); } else if (PlannedIn(craft, i)) now++;
+            if (busy == 0) return now > 0 ? "The work begins in this phase." : "Empty"; next = Math.Max(1, next);
             return busy == 1 ? next == 1 ? "1 in work. Ready after the next phase." : $"1 in work. Ready in {next} phases." : next == 1 ? $"{busy} in work. The first is ready after the next phase." : $"{busy} in work. The first is ready in {next} phases.";
         }
 

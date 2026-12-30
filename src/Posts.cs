@@ -9,6 +9,7 @@ using Il2CppDRS.Model.Environment.Interactables;
 using Il2CppDRS.Model.Location;
 using Il2CppInterop.Runtime;
 using UnityEngine;
+using StationShown = Il2CppDRS.Database.Visuals.Locations.ShelterLocationPresentationData.ShelterLocationStationPresentationData;
 using SerializableGuid = Il2CppDRS.SerializableGuid.SerializableGuid;
 
 namespace ITDOutpost
@@ -21,7 +22,7 @@ namespace ITDOutpost
         /// A garden, rain collector or distillery that stands in a shelter.
         internal sealed class Facility
         {
-            internal Kind Kind; internal SerializableGuid Thing;
+            internal Kind Kind; internal int Level; internal SerializableGuid Thing;
             internal SerializableGuid Station => Id(Kind switch { Kind.Garden => "569019ecdfd6380ab72b7084b1b82b06", Kind.Water => "0de4996c41c9354aef3da0d29f9147ac", _ => "a04fa6dd48c5aa79fc9b9697306cf6e5" });
             internal SerializableGuid Definition => Id(Kind switch { Kind.Garden => "d72ad754dabf9fa38120afb33539a00c", Kind.Water => "c25cbd65b9fef1b8d85a8415ed2857ae", _ => "e9b927abb45eaa46b7650393a96ac8f2" });
             internal SerializableGuid Module => Id(Kind switch { Kind.Garden => "b840ca5b388e89760beb78cd1330d99a", Kind.Water => "8fe9f683780af6815bb440b81ab3a8bf", _ => "9e0325f647a01f79f5876fc4887d609b" });
@@ -29,30 +30,47 @@ namespace ITDOutpost
 
         static readonly SerializableGuid Seats = Id("69d54c2be496e2b1f58490f670b1cf34"), Beginning = Id("5fdff06e095435b4386a306a8d318520"), Mark = Id("4f7574706f7374204d6f64206f662041"), Day = Id("9b8baece477cab638a358a60f7bf0454");
 
-        /// Read out of the scenes of the shelters (game version 0.20.1). The other eight shelters have none of the three.
-        static readonly Dictionary<Guid, Facility[]> facilities = new()
+        static readonly Dictionary<Guid, Facility[]> facilities = new(); static IntPtr facilitiesOf;
+
+        /// What the game itself shows as "Shelter Features" on the map.
+        internal static Facility[] FacilitiesOf(SerializableGuid place)
         {
-            [G("7527354a744bf0abd388d016bcbd58ad")] = new[] { F(Kind.Water, "0fd1911573e85847592a936ac0553c44") },                                                          // Galaxy Zone Arcade
-            [G("c1aff3fa274e03709d0269b974d0d54c")] = new[] { F(Kind.Distillery, "d2c2cfb236010605b3c06d5b359bdf80") },                                                     // Kinski Foundation Gallery
-            [G("192a6becaccd00657693083a214613e8")] = new[] { F(Kind.Garden, "da550d0afceb4d3e2f88ca727fc73327") },                                                         // Aunty Mae's Diner
-            [G("959252f093361bfb4163fb75974ea9c0")] = new[] { F(Kind.Garden, "e4e972f80d32bdcf74bf459c9834f46a"), F(Kind.Distillery, "129b5d7eae5d5262ff10ca580f732cb7") }, // Thirty Ought Six Bar
-            [G("db7836b492a058044109040c1b2b20b3")] = new[] { F(Kind.Garden, "c8086968e6eea02eb348dac52ea3559f") },                                                         // Texway Gas
-            [G("8afa138657669c1adf6df936530852f9")] = new[] { F(Kind.Water, "ff35999485e82436fc85e4fa5c0e73ad") },                                                          // Ashby Hoarder's House
-            [G("f09922c40ac5758017850b67ee23b4de")] = new[] { F(Kind.Garden, "24317d421cceccc35a4095330d07e647"), F(Kind.Water, "e935e5c072df84a9d6cd965a4fdea9a8") },      // Texas Sport Supply
-            [G("49f47e7039d650f9bfd553566fd2bc23")] = new[] { F(Kind.Garden, "82829590c4065ff5dfc6003adc234d11"), F(Kind.Water, "a972c9e0f7ffca2bc0e32093be0273b6") },      // Stanton & Sons Meats
-            [G("d40ca60d9c50fba3eeadc19ee80ee114")] = new[] { F(Kind.Garden, "46ed26a05679f723bd09c0d0d9a0a3ee"), F(Kind.Water, "e41c7d7ecd9a899d16d1f7b2cf73f32a") },      // Fitzgerald House
-            [G("bc3e2ff30041e0040252ae7f4ec3c3f0")] = new[] { F(Kind.Garden, "d1a3658774a55e2a55b5a030d33bf4f0"), F(Kind.Water, "7678fd9af7ba1423fdee434c8e1369c9") },      // 14 Everton Avenue
+            if (Places is not { } all) return Array.Empty<Facility>(); if (facilitiesOf != all.Pointer) { facilities.Clear(); facilitiesOf = all.Pointer; }
+            if (facilities.TryGetValue(G(place), out var known)) return known; if (game.m_visualsData?.m_locationPresentationDatabase is not { } shown) return Array.Empty<Facility>();
+            var made = new List<Facility>();
+            if (shown.TryGetShelterStationLevels(place, out var levels) && levels?.TryCast<Il2CppSystem.Collections.Generic.List<StationShown>>() is { } list)
+                foreach (var l in list) foreach (var k in new[] { Kind.Garden, Kind.Water, Kind.Distillery }) { var f = new Facility { Kind = k }; if (Same(l.StationGuid, f.Station)) { f.Level = l.DisplayLevel; made.Add(f); } }
+            made.Sort((a, b) => a.Kind.CompareTo(b.Kind)); var found = made.ToArray(); foreach (var f in found) f.Thing = NumberOf(place, f); facilities[G(place)] = found; return found;
+        }
+
+        /// The numbers of these things in the houses, read out of the scenes (game version 0.20.1). The game has them only while the house is loaded, and with them the plants are still in the garden after moving in.
+        /// It does not say which shelter has what: that is what FacilitiesOf reads. For a house that is not in this list the mod makes a number of its own.
+        static readonly Dictionary<Guid, (Kind Kind, string Thing)[]> numbers = new()
+        {
+            [G("7527354a744bf0abd388d016bcbd58ad")] = new[] { (Kind.Water, "0fd1911573e85847592a936ac0553c44") },                                                          // Galaxy Zone Arcade
+            [G("c1aff3fa274e03709d0269b974d0d54c")] = new[] { (Kind.Distillery, "d2c2cfb236010605b3c06d5b359bdf80") },                                                     // Kinski Foundation Gallery
+            [G("192a6becaccd00657693083a214613e8")] = new[] { (Kind.Garden, "da550d0afceb4d3e2f88ca727fc73327") },                                                         // Aunty Mae's Diner
+            [G("959252f093361bfb4163fb75974ea9c0")] = new[] { (Kind.Garden, "e4e972f80d32bdcf74bf459c9834f46a"), (Kind.Distillery, "129b5d7eae5d5262ff10ca580f732cb7") }, // Thirty Ought Six Bar
+            [G("db7836b492a058044109040c1b2b20b3")] = new[] { (Kind.Garden, "c8086968e6eea02eb348dac52ea3559f") },                                                         // Texway Gas
+            [G("8afa138657669c1adf6df936530852f9")] = new[] { (Kind.Water, "ff35999485e82436fc85e4fa5c0e73ad") },                                                          // Ashby Hoarder's House
+            [G("f09922c40ac5758017850b67ee23b4de")] = new[] { (Kind.Garden, "24317d421cceccc35a4095330d07e647"), (Kind.Water, "e935e5c072df84a9d6cd965a4fdea9a8") },      // Texas Sport Supply
+            [G("49f47e7039d650f9bfd553566fd2bc23")] = new[] { (Kind.Garden, "82829590c4065ff5dfc6003adc234d11"), (Kind.Water, "a972c9e0f7ffca2bc0e32093be0273b6") },      // Stanton & Sons Meats
+            [G("d40ca60d9c50fba3eeadc19ee80ee114")] = new[] { (Kind.Garden, "46ed26a05679f723bd09c0d0d9a0a3ee"), (Kind.Water, "e41c7d7ecd9a899d16d1f7b2cf73f32a") },      // Fitzgerald House
+            [G("bc3e2ff30041e0040252ae7f4ec3c3f0")] = new[] { (Kind.Garden, "d1a3658774a55e2a55b5a030d33bf4f0"), (Kind.Water, "7678fd9af7ba1423fdee434c8e1369c9") },      // 14 Everton Avenue
         };
 
-        static Facility F(Kind k, string thing) => new() { Kind = k, Thing = Id(thing) };
+        static SerializableGuid NumberOf(SerializableGuid place, Facility f)
+        {
+            if (numbers.TryGetValue(G(place), out var known)) foreach (var x in known) if (x.Kind == f.Kind) return Id(x.Thing);
+            byte[] a = G(place).ToByteArray(), b = G(f.Definition).ToByteArray(); for (int i = 0; i < a.Length; i++) a[i] ^= b[i]; return Id(new Guid(a));
+        }
+
         static Guid G(string hex) => new(Convert.FromHexString(hex));
         static Guid G(SerializableGuid g) => *(Guid*)&g;
         static SerializableGuid Id(string hex) { var g = G(hex); return *(SerializableGuid*)&g; }
         static SerializableGuid Id(Guid g) => *(SerializableGuid*)&g;
         static bool Same(SerializableGuid a, SerializableGuid b) => *(Guid*)&a == *(Guid*)&b;
         static bool Nothing(SerializableGuid a) => *(Guid*)&a == Guid.Empty;
-
-        internal static Facility[] FacilitiesOf(SerializableGuid place) => facilities.TryGetValue(G(place), out var f) ? f : Array.Empty<Facility>();
 
         // ---------- the running game ----------
 
@@ -112,7 +130,7 @@ namespace ITDOutpost
         internal static bool Found(SerializableGuid place)
         {
             FindPosts(); if (WhyNot(place) is var no && no != No.Nothing) { OutpostMod.Log.Msg($"{PlaceName(place)} can't be an outpost: {no}"); return false; }
-            ShelterOf(place).m_persistedEvents.Add(Mark); FindPosts(); OutpostMod.Log.Msg($"{PlaceName(place)} is an outpost now ({posts.Count} of {Most}).");
+            ShelterOf(place).m_persistedEvents.Add(Mark); FindPosts(); BringThings(); OutpostMod.Log.Msg($"{PlaceName(place)} is an outpost now ({posts.Count} of {Most}).");
             OpenPlacesAround(place); return true;
         }
 
@@ -120,7 +138,7 @@ namespace ITDOutpost
         internal static void GiveUp(SerializableGuid place)
         {
             FindPosts(); if (!IsPost(place)) return;
-            foreach (var f in FacilitiesOf(place)) EmptyAll(place, f);
+            foreach (var f in FacilitiesOf(place)) { EmptyAll(place, f); TakeAway(f); }
             ShelterOf(place).m_persistedEvents.Remove(Mark); FindPosts(); OutpostMod.Log.Msg($"{PlaceName(place)} is no outpost any more.");
         }
 
@@ -176,7 +194,7 @@ namespace ITDOutpost
         {
             if (game == null) { posts.Clear(); NoRoom(); if (Time.frameCount % 60 == 0) game = UnityEngine.Object.FindAnyObjectByType(Il2CppType.Of<GameMain>())?.TryCast<GameMain>(); return; }
             if (Time.unscaledTime >= nextPosts || (Places?.Pointer ?? IntPtr.Zero) != postsOf) FindPosts();
-            FindOthers(); try { UpdateCoop(); } catch (Exception e) { OutpostMod.Complain("Co-op: " + e); } Popup.Update(); UpdateCard(); ITDShared.Ui.KeepLanguage();
+            try { UpdateCoop(); } catch (Exception e) { OutpostMod.Complain("Co-op: " + e); } Popup.Update(); UpdateCard(); ITDShared.Ui.KeepLanguage();
         }
     }
 }

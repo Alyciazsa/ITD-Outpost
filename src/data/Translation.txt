@@ -41,7 +41,6 @@ Not in use : ยังไม่ได้ใช้งาน
 Empty : ว่าง
 Nothing in work. : ยังไม่ได้ทำอะไร
 The work begins in this phase. : เริ่มทำงานในช่วงเวลานี้
-Ready. It comes home at the start of the next day. : เสร็จแล้ว ของจะถูกส่งกลับบ้านตอนเริ่มวันถัดไป
 1 in work. Ready after the next phase. : กำลังทำ 1 ช่อง เสร็จหลังช่วงเวลาถัดไป
 1 in work. Ready in {0} phases. : กำลังทำ 1 ช่อง เสร็จในอีก {0} ช่วงเวลา
 {0} in work. The first is ready after the next phase. : กำลังทำ {0} ช่อง ช่องแรกเสร็จหลังช่วงเวลาถัดไป

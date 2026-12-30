@@ -3,7 +3,7 @@ using HarmonyLib;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(ITDOutpost.OutpostMod), "Outpost", "1.0.2", "AlyciaX")]
+[assembly: MelonInfo(typeof(ITDOutpost.OutpostMod), "Outpost", "1.0.3", "AlyciaX")]
 [assembly: MelonGame("PikPok", "IntoTheDeadOurDarkestDays")]
 [assembly: HarmonyDontPatchAll]
 [assembly: System.Reflection.AssemblyMetadata("DeadTogether", "own")] // it keeps the two PCs the same by itself
@@ -16,7 +16,7 @@ namespace ITDOutpost
     /// </summary>
     public sealed class OutpostMod : MelonMod
     {
-        internal const string Version = "1.0.2";
+        internal const string Version = "1.0.3";
         internal static MelonLogger.Instance Log;
         static float nextError;
 

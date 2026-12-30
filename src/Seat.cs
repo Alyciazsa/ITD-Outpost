@@ -1,6 +1,4 @@
 using System;
-using System.Linq;
-using System.Reflection;
 using HarmonyLib;
 using Il2CppDRS.Game.Character;
 using Il2CppDRS.Game.Environment.Interactable;
@@ -17,7 +15,7 @@ using SerializableGuid = Il2CppDRS.SerializableGuid.SerializableGuid;
 namespace ITDOutpost
 {
     /// <summary>
-    /// Who works at an outpost sits at the map table. Their job belongs to the table, but it is not in the table's own list, so it takes no place from the scavengers.
+    /// Who works at an outpost sits at the map table. Their job belongs to the outpost, so it takes no place from the scavengers.
     /// </summary>
     static unsafe partial class Outpost
     {
@@ -28,8 +26,6 @@ namespace ITDOutpost
             harmony = h; PatchReach(h); PatchQuiet(h); PatchCard(h); PatchWork(h);
             h.Patch(AccessTools.Method(typeof(InteractableAssignmentModule), nameof(InteractableAssignmentModule.DRS_Game_Environment_Interactable_Module_AssignmentModule_IInteractableAssignmentModule_CanInteract)), null, Mine(nameof(CanUsePostfix)));
             h.Patch(AccessTools.Method(typeof(SlotCharacterLocatorModule), nameof(SlotCharacterLocatorModule.DRS_Game_Environment_Interactable_Module_CharacterLocatorModule_ICharacterLocatorModule_GetOperatingLocator)), null, Mine(nameof(StandsPostfix)));
-            h.Patch(AccessTools.Method(typeof(MapStation), nameof(MapStation.TryUnassignCharacter)), Mine(nameof(LeavesPrefix)));
-            h.Patch(AccessTools.Method(typeof(MapStation), nameof(MapStation.UnassignAllCharacters)), Mine(nameof(AllLeavePrefix)));
             h.Patch(AccessTools.Method(typeof(MapStation), nameof(MapStation.AssignScavengerCallback)), Mine(nameof(ScavengesPrefix)));
         }
         static HarmonyLib.Harmony harmony;
@@ -86,33 +82,8 @@ namespace ITDOutpost
             catch (Exception e) { OutpostMod.Complain("A place at the table: " + e); }
         }
 
-        /// The game takes somebody away from the table: it would look only in the table's own list.
-        static bool LeavesPrefix(CharacterRoot __0, Survivor __1, ref bool __result)
-        {
-            try { if (!PostOf(__1, out var place, out var f)) return true; __result = CallBack(__1, __0, place, f); return false; }
-            catch (Exception e) { OutpostMod.Complain("Leaving the outpost: " + e); return true; }
-        }
-
-        static void AllLeavePrefix() { try { foreach (var s in Workers()) if (PostOf(s, out var p, out var f)) CallBack(s, BodyOf(s), p, f); } catch (Exception e) { OutpostMod.Complain("Everybody leaves: " + e); } }
-
         /// Somebody who works at an outpost goes scavenging instead.
         static void ScavengesPrefix(SerializableGuid __0) { try { if (game.m_survivorManager.GetSurvivorById(__0) is { } s && PostOf(s, out var p, out var f)) CallBack(s, BodyOf(s), p, f); } catch (Exception e) { OutpostMod.Complain("Scavenging instead: " + e); } }
 
-        // ---------- the follower of AI Friend ----------
-
-        static bool lookedForOthers;
-        /// For that mod everybody at the map table without a trip is a follower. Those at an outpost are none.
-        static void FindOthers()
-        {
-            if (lookedForOthers) return; lookedForOthers = true;
-            try
-            {
-                var friend = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "ITDFriend")?.GetType("ITDFriend.Friend"); if (friend == null) return;
-                var works = friend.GetMethod("WorksAt", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public) ?? throw new MissingMethodException("WorksAt");
-                harmony.Patch(works, null, Mine(nameof(IsFollowerPostfix))); OutpostMod.Log.Msg("Works together with AI Friend.");
-            }
-            catch (Exception e) { OutpostMod.Log.Error("This AI Friend is not known. It may take somebody at an outpost for a follower: " + e.Message); }
-        }
-        static void IsFollowerPostfix(Survivor __0, ref bool __result) { try { if (__result && WorksAway(__0)) __result = false; } catch (Exception e) { OutpostMod.Complain("Follower: " + e); } }
     }
 }

@@ -7,9 +7,9 @@ Works alone in single player, and with two players together with [Dead Together]
 
 | | |
 |---|---|
-| Version | 1.0.2 ([changelog](CHANGELOG.md)) |
+| Version | 1.0.3 ([changelog](CHANGELOG.md)) |
 | Game version | 0.20.1 |
-| Download | [ITDOutpost.dll](https://github.com/Alyciazsa/ITD-Outpost/releases/latest) under Releases, not on Nexus Mods yet |
+| Download | [ITDOutpost.dll](https://github.com/Alyciazsa/ITD-Outpost/releases/latest) under Releases, or [Nexus Mods](https://www.nexusmods.com/intothedeadourdarkestdays/mods/76) |
 | Mod loader | MelonLoader 0.7.5 with the .NET 6 Desktop Runtime x64 |
 
 ## How it works
@@ -19,7 +19,7 @@ Works alone in single player, and with two players together with [Dead Together]
    You can have 1 outpost, and 2 when the Map Station is upgraded.
 3. **Choose the survivor you want to send**, open the map, and press **Garden**, **Water Collector** or **Distillery** in the tab. The same window opens as at home, with what this survivor can make: a survivor with Green Thumb gets the better plants.
 4. They work there for one phase and stand at the map table meanwhile. They don't take a scavenger place. After that they are free, and the work goes on by itself.
-5. When it is ready, everything is in your store **at the start of the next Day**. The Day Log shows it.
+5. When it is ready, everything is in your store **at the start of the next phase**, Day or Night. The Day Log shows it.
 
 **Two circles on the map:** you can go scavenging in every place around the outpost, as if you lived there. A shelter without a garden can be an outpost too, for its circle.
 
@@ -29,7 +29,7 @@ Works alone in single player, and with two players together with [Dead Together]
 
 **No zombies:** new zombies don't get into an outpost, however many days pass. Every other shelter gets zombies again with time, as in the plain game, and so does your outpost after you remove it. Only a story mission can still bring its own people there.
 
-**Moving in:** an outpost is empty, so you can move there any time. What grows in its garden stays there. It is your home then, and no outpost any more. The home you left gets zombies at once, as in the plain game.
+**Moving in:** an outpost is empty, so you can move there any time. What grows in its garden goes on growing. It is your home then, and no outpost any more. The home you left gets zombies at once, as in the plain game.
 
 ## Keys
 

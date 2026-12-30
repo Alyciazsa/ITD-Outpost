@@ -4,7 +4,15 @@ using System.Linq;
 using HarmonyLib;
 using Il2CppDRS.Database.ShelterStations;
 using Il2CppDRS.Game.Character;
+using Il2CppDRS.Database.Environment.Interactables;
+using Il2CppDRS.Database.Environment.Interactables.Module;
+using Il2CppDRS.Database.Environment.Interactables.Module.Assignment;
+using Il2CppDRS.Database.Environment.Interactables.Module.ShelterStations;
+using Il2CppDRS.Database.SceneData;
 using Il2CppDRS.Game.Character.Operating;
+using Il2CppDRS.Game.Environment.Interactable.Module.CharacterLocatorModule;
+using Il2CppDRS.Game.Environment.Interactable.Module.QuickInteract;
+using Il2CppDRS.Game.Environment.Interactable.Module.AnimProviderModule;
 using Il2CppDRS.Game.Environment.Interactable.Module.AssignmentModule;
 using Il2CppDRS.Game.Environment.Interactable.Module.ShelterStationProviderModule;
 using Il2CppDRS.Game.Environment.Interactable;
@@ -12,49 +20,102 @@ using Il2CppDRS.Game.Inventory;
 using Il2CppDRS.Game.Location;
 using Il2CppDRS.Game.ShelterStations;
 using Il2CppDRS.Game.Survivor;
+using Il2CppDRS.Model.Location;
 using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using UnityEngine;
+using Interactable = Il2CppDRS.Game.Environment.Interactable.Interactable;
 using FlowManager = Il2CppPikPok.TreeFlowManager.FlowManager;
 using SerializableGuid = Il2CppDRS.SerializableGuid.SerializableGuid;
 
 namespace ITDOutpost
 {
     /// <summary>
-    /// The garden, rain collector and distillery of an outpost, used from the map table. It is the game's own station with the game's own window, recipes and traits;
-    /// only its seats and what grows in it are those that are saved with the other shelter.
+    /// The garden, rain collector and distillery of an outpost, used from the map table. The game gets them as places to work of the shelter you live in, the same way it gets everything else that appears while it runs.
+    /// From then on it does all of it by itself: the window, recipes and traits, the work of the half day, calling somebody back with the materials, growing, and bringing the harvest home.
+    /// Its seats and what is in work there are those that are saved with the other shelter.
     /// </summary>
     static unsafe partial class Outpost
     {
-        sealed class Remote { internal SerializableGuid Place; internal Facility Facility; internal InteractableAssignmentModule Module; internal DelayedCraftingStation Station; }
-        static readonly List<Remote> remotes = new(); static IntPtr remotesAt;
+        sealed class Remote { internal SerializableGuid Place; internal Facility Facility; internal Interactable Thing; internal InteractableAssignmentModule Module; internal DelayedCraftingStation Station; }
+        static readonly List<Remote> remotes = new();
 
         static void PatchWork(HarmonyLib.Harmony h)
         {
+            h.Patch(AccessTools.Method(typeof(PlayableCharacterManager), nameof(PlayableCharacterManager.SpawnSurvivors)), Mine(nameof(ShelterReadyPrefix))); // all things of the shelter are there, the survivors come next
             h.Patch(AccessTools.Method(typeof(InteractableAssignmentModule), nameof(InteractableAssignmentModule.AssignCharacterInternal)), Mine(nameof(StartsPrefix)));
-            h.Patch(AccessTools.Method(typeof(ShelterStationManager), nameof(ShelterStationManager.TryUnassignAndRefundCharacter)), new HarmonyMethod(AccessTools.Method(typeof(Outpost), nameof(CalledPrefix)), Priority.Last));
-            h.Patch(AccessTools.Method(typeof(InteractableManager), nameof(InteractableManager.ProgressCycle)), null, Mine(nameof(CycleDonePostfix))); // behind it the jobs begin to count from zero again
+            h.Patch(AccessTools.Method(typeof(ShelterStationManager), nameof(ShelterStationManager.GoToStationWheel)), Mine(nameof(WheelPrefix)), null, null, Mine(nameof(WheelFinalizer)), null);
             h.Patch(AccessTools.Method(typeof(LocationsManager), nameof(LocationsManager.MoveShelter)), Mine(nameof(MovePrefix)), Mine(nameof(MovePostfix)));
         }
 
-        /// The station of this facility at the map table that is there now.
+        // ---------- places to work of your shelter ----------
+
+        /// The game has loaded a place and all its things. In the shelter you live in, the outposts' things come before the survivors, so everybody finds their work again.
+        static void ShelterReadyPrefix() { try { FindPosts(); BringThings(); } catch (Exception e) { OutpostMod.Log.Error("Loading the shelter: " + e); } }
+
+        static void BringThings() { if (TableThing() != null) foreach (var p in posts) foreach (var f in FacilitiesOf(p)) try { RemoteOf(p, f); } catch (Exception e) { OutpostMod.Log.Error($"{f.Kind} of {PlaceName(p)}: {e}"); } }
+
+        static bool IsThere(Remote r) => game?.m_interactableManager?.m_interactables is { } all && all.TryGetValue(r.Facility.Thing, out var t) && t?.Pointer == r.Thing.Pointer;
+
         static Remote RemoteOf(SerializableGuid place, Facility f)
         {
-            if (TableThing() is not { } thing) return null; if (remotesAt != thing.Pointer) { remotes.Clear(); remotesAt = thing.Pointer; }
-            if (remotes.Find(r => Same(r.Place, place) && r.Facility.Kind == f.Kind) is { } have) return have;
-            var definition = game.m_balancingData.m_shelterStationsBalancingData.GetShelterStationDefinitionForId(f.Station)?.TryCast<DelayedCraftingStationDefinition>(); if (definition == null) { OutpostMod.Log.Error("The game has no " + f.Kind); return null; }
-            var seats = SeatsOf(place, f, true); var craft = CraftOf(place, f, true); var own = TableSeats; if (seats == null || craft == null || own == null) return null;
-            var made = new Remote { Place = place, Facility = f }; var models = thing.m_model.m_moduleModels; var parts = thing.m_modules; var key = Il2CppType.Of<IInteractableAssignmentModule>();
-            var ownSeats = models[Seats]; var ownPart = parts[key];
-            try
-            {   // both look at the table for the list of seats: for this moment it shows them the outpost's
-                models[Seats] = seats; made.Module = new InteractableAssignmentModule(own.m_data, thing, game);
-                parts[key] = made.Module.Cast<Il2CppDRS.Game.Environment.Interactable.Module.IInteractableModule>();
-                made.Station = new DelayedCraftingStation(thing, craft, definition, game, thing.m_stationModule.Cast<ShelterStationProviderModule>().m_shelterStationSpawnSceneData);
-            }
-            finally { models[Seats] = ownSeats; parts[key] = ownPart; }
-            var all = game.m_shelterStationManager.m_shelterStations; for (int i = all.Count - 1; i >= 0; i--) if (all[i]?.Pointer == made.Station.Pointer) all.RemoveAt(i); // it is no station of this shelter
-            made.Station.UpdateLevelDefinition(); made.Station.Initialize(); remotes.Add(made);
-            return made;
+            remotes.RemoveAll(r => !IsThere(r)); return remotes.Find(r => Same(r.Place, place) && r.Facility.Kind == f.Kind) ?? Register(place, f);
         }
+
+        /// Gives the game this facility as one more place to work here. It stands at the map table: whoever works there sits where the table has a place.
+        static Remote Register(SerializableGuid place, Facility f)
+        {
+            if (TableThing() is not { } at || TableSeats is not { } own || Same(place, home) || ThingOf(place, f, true) is not { } model) return null; var all = game.m_interactableManager;
+            if (all.m_interactables.ContainsKey(f.Thing)) { OutpostMod.Log.Warning($"The {f.Kind} of {PlaceName(place)} is here already."); return null; }
+            var go = new GameObject("Outpost " + f.Kind); var spot = at.m_interactableObject.transform; go.transform.SetParent(spot.parent, false); go.transform.position = spot.position;
+            var scene = go.AddComponent(Il2CppType.Of<ShelterStationSpawnSceneData>()).Cast<ShelterStationSpawnSceneData>(); scene.m_defaultLevel = Math.Max(0, f.Level - 1);
+            var thing = go.AddComponent(Il2CppType.Of<InteractableObject>()).Cast<InteractableObject>(); thing.m_guid = f.Thing; thing.m_startingStateId = model.m_activeStateId; thing.m_definition = Definition(f, model.m_activeStateId, own.m_data, scene);
+            var made = all.RegisterInteractableObject(thing, f.Thing, model, null, null);
+            foreach (var part in new[] { Il2CppType.Of<ICharacterLocatorModule>(), Il2CppType.Of<IInteractableQuickInteractModule>(), Il2CppType.Of<IAnimProviderModule>(), Il2CppType.Of<ICharacterAnimProviderModule>() })
+                if (at.m_modules.TryGetValue(part, out var table)) made.m_modules[part] = table; // where they sit and how they look is the table's
+            made.DRS_Utils_Framework_IPostInitializable_PostInitialize();
+            var r = new Remote { Place = place, Facility = f, Thing = made, Module = made.m_assignmentModule?.TryCast<InteractableAssignmentModule>(), Station = made.m_stationModule?.TryCast<ShelterStationProviderModule>()?.m_shelterStation?.TryCast<DelayedCraftingStation>() };
+            if (r.Module == null || r.Station == null) { OutpostMod.Log.Error($"The game did not take the {f.Kind} of {PlaceName(place)}."); all.DRS_Game_Environment_Interactable_IInteractableRegister_DeregisterInteractable(f.Thing); return null; }
+            remotes.Add(r); Settle(r); LookAgain();
+            return r;
+        }
+
+        /// What the game needs to know about it. The rest (pictures, sounds, what happens at a click) belongs to the thing in the other house.
+        static InteractableData Definition(Facility f, SerializableGuid state, InteractableAssignmentData seats, ShelterStationSpawnSceneData scene)
+        {
+            var station = ScriptableObject.CreateInstance(Il2CppType.Of<ShelterStationModuleData>()).Cast<ShelterStationModuleData>(); station.name = "Outpost " + f.Kind; station.m_guid = f.Module; station.m_definitionId = f.Station;
+            var there = station.m_shelterStationSceneDataRef; there.defaultValue = scene; station.m_shelterStationSceneDataRef = there;
+            var d = ScriptableObject.CreateInstance(Il2CppType.Of<InteractableData>()).Cast<InteractableData>(); d.name = "Outpost " + f.Kind; d.m_guid = f.Thing; // not that of a garden: the game's own questions "is there a garden here" mean this house
+            d.m_modules = new Il2CppReferenceArray<AInteractableModuleData>(new AInteractableModuleData[] { seats, station });
+            d.m_states = new Il2CppReferenceArray<InteractableStateData>(new[] { new InteractableStateData { m_guid = state, m_initialStateResponses = new(0), m_modeDataSets = new(0), m_onStateEnterResponses = new(0), m_whileInteractingResponses = new(0), m_interactabilityConditions = new(0) } });
+            station.hideFlags = d.hideFlags = HideFlags.DontUnloadUnusedAsset; return d;
+        }
+
+        /// Saved games of Outpost 1.0.2 and older: the worker belonged to the map table, and what grows to the other shelter. The same for what you planted there while you lived there.
+        static void Settle(Remote r)
+        {
+            var jobs = r.Module.m_model.m_operationsSlots; var ops = game.m_operationsManager.m_operationsDict;
+            for (int i = 0; i < jobs.Count; i++) if (!Nothing(jobs[i]) && ops.TryGetValue(jobs[i], out var o) && o?.TryCast<InteractableOperation>()?.m_interactableOperationModel is { } job && !Same(job.m_interactableId, r.Facility.Thing)) job.m_interactableId = r.Facility.Thing;
+            var craft = CraftOf(r.Place, r.Facility); for (int i = 0; craft != null && i < craft.m_selectedOperationGuids.Count; i++) if (GrowsIn(craft, i) is { } x && !Same(x.m_model.m_originShelterGuid, home)) GrowsFor(x, r.Place, home);
+        }
+
+        /// What grows is brought to this shelter. The game keeps its seeds and water there until the harvest.
+        static void GrowsFor(ExchangeOperation x, SerializableGuid from, SerializableGuid to)
+        {
+            x.m_model.m_originShelterGuid = to; if (HouseOf(from)?.m_reserveInventory is not { } old || HouseOf(to)?.m_reserveInventory is not { } now || old.Pointer == now.Pointer) return;
+            if (game.m_balancingData.m_shelterStationsBalancingData.GetRecipeDefinitionForId<DelayedRecipeDefinition>(x.m_model.m_exchangeRecipeDefinitionGuid)?.GetExchangeDataForGuid(x.m_model.m_exchangeDataGuid, out _)?.m_inputs is not { } inputs) return;
+            for (int k = 0; k < inputs.Count; k++) if (inputs[k]?.TryCast<Il2CppDRS.Database.Items.ItemExchangeData>()?.m_items is { } items) for (int n = 0; n < items.Count; n++) Bring(old, now, items[n].ItemDefinitionGuid, items[n].ItemCount);
+        }
+        static ShelterLocation HouseOf(SerializableGuid place) => game.m_locationsManager.m_locationidToLocation.TryGetValue(place, out var l) ? l?.TryCast<ShelterLocation>() : null;
+
+        static void TakeAway(Facility f)
+        {
+            if (remotes.Find(r => r.Facility == f) is not { } gone || !IsThere(gone)) return; game.m_interactableManager.DRS_Game_Environment_Interactable_IInteractableRegister_DeregisterInteractable(f.Thing); remotes.Remove(gone); LookAgain();
+        }
+
+        /// The wheel with the stations of this house stays as it is.
+        static void WheelPrefix(ShelterStationManager __instance) { try { foreach (var r in remotes) if (IsThere(r)) __instance.m_shelterStations.Remove(r.Station); } catch (Exception e) { OutpostMod.Complain("The wheel: " + e); } }
+        static void WheelFinalizer(ShelterStationManager __instance) { try { foreach (var r in remotes) if (IsThere(r)) __instance.m_shelterStations.Add(r.Station); } catch (Exception e) { OutpostMod.Complain("The wheel: " + e); } }
 
         // ---------- the window ----------
 
@@ -71,11 +132,11 @@ namespace ITDOutpost
             if (posts.Count == 0) return;
             try
             {
-                if (SurvivorOf(__0) is not { } who) return; Remote r = null; foreach (var x in remotes) if (x.Module.Pointer == __instance.Pointer) r = x;
-                if (r == null) { if (PostOf(who, out var left, out var thing) && AtTask) CallBack(who, __0, left, thing); return; } // other work at home
+                if (!AtTask || SurvivorOf(__0) is not { } who) return; var r = remotes.Find(x => x.Module.Pointer == __instance.Pointer); bool away = PostOf(who, out var from, out var old);
+                if (r == null) { if (away) CallBack(who, __0, from, old); return; } // other work at home
                 if (WorkerAt(r.Place) is { } other && !Same(other.m_guid, who.m_guid) && PostOf(other, out var p, out var f)) CallBack(other, BodyOf(other), p, f);
-                if (PostOf(who, out var from, out var old) && !(Same(from, r.Place) && old == r.Facility)) CallBack(who, __0, from, old); // from the other outpost, or from the other thing here
-                if (!Nothing(who.m_model.m_operationId)) if (game.m_shelterStationManager.TryUnassignAndRefundCharacter(who)) OutpostMod.Log.Msg($"{ITDShared.Tools.NameOf(who)} leaves their work for {PlaceName(r.Place)}."); // else they were only looking out of the window
+                if (away) CallBack(who, __0, from, old); // from the other outpost, or from the other thing here
+                else if (!Nothing(who.m_model.m_operationId)) if (game.m_shelterStationManager.TryUnassignAndRefundCharacter(who)) OutpostMod.Log.Msg($"{ITDShared.Tools.NameOf(who)} leaves their work for {PlaceName(r.Place)}."); // else they were only looking out of the window
             }
             catch (Exception e) { OutpostMod.Complain("Beginning at the outpost: " + e); }
         }
@@ -87,14 +148,6 @@ namespace ITDOutpost
             OutpostMod.Log.Msg($"{ITDShared.Tools.NameOf(who)} {(did ? "comes back from" : "can't come back from")} {PlaceName(place)}."); return did;
         }
 
-        /// Somebody is taken off their work. The game looks for them at the map table's own seats, and those at an outpost do not sit there.
-        static bool CalledPrefix(Survivor __0, ref bool __result, bool __runOriginal)
-        {
-            if (!__runOriginal) return false; // another mod said no
-            try { if (!PostOf(__0, out var place, out var f)) return true; __result = CallBack(__0, BodyOf(__0), place, f); return false; }
-            catch (Exception e) { OutpostMod.Complain("Taken off the outpost: " + e); return true; }
-        }
-
         /// Gives up everything at one facility, the way the game's own cancel button does it.
         static void EmptyAll(SerializableGuid place, Facility f)
         {
@@ -103,79 +156,32 @@ namespace ITDOutpost
             for (int i = 0; i < craft.m_selectedExchangeGuids.Count; i++) if (GrowsIn(craft, i) != null) r.Station.StopCrafting(i, 0);
         }
 
-        // ---------- time goes by ----------
+        // ---------- what grows ----------
 
-        /// What grows in this slot and has not been brought in.
+        /// What grows in this slot. After the harvest the game leaves only its number there.
         static ExchangeOperation GrowsIn(Il2CppDRS.Model.Environment.Interactables.DelayedCraftingModuleModel craft, int slot)
         {
             var ids = craft?.m_selectedOperationGuids; if (ids == null || slot >= ids.Count || Nothing(ids[slot])) return null;
             return game.m_operationsManager.m_operationsDict.TryGetValue(ids[slot], out var o) && o?.TryCast<ExchangeOperation>() is { m_model: { m_hasProduced: false } } x ? x : null;
         }
 
-        /// The game has just done the work of the last half day at every station of the shelter. Now the outposts.
-        static void CycleDonePostfix()
-        {
-            if (Guest) return; // the host's world decides
-            try { FindPosts(); foreach (var p in posts.ToArray()) foreach (var f in FacilitiesOf(p)) if (CraftOf(p, f) != null) try { CycleOf(p, f); } catch (Exception e) { OutpostMod.Log.Error($"{f.Kind} of {PlaceName(p)}: {e}"); } }
-            catch (Exception e) { OutpostMod.Log.Error("Outposts: " + e); }
-        }
-
-        static void CycleOf(SerializableGuid place, Facility f)
-        {
-            var craft = CraftOf(place, f); var seats = SeatsOf(place, f); bool any = false;
-            for (int i = 0; seats != null && i < seats.m_operationsSlots.Count; i++) any |= !Nothing(seats.m_operationsSlots[i]);
-            if (any)
-            {
-                if (RemoteOf(place, f) is not { } r) { OutpostMod.Log.Warning("No map table, the work waits."); return; }
-                Lost(r);
-                r.Station.ProcessWork();
-                for (int i = 0; i < craft.m_selectedOperationGuids.Count; i++)
-                    if (GrowsIn(craft, i) is { } x && !Same(x.m_model.m_originShelterGuid, place)) { x.m_model.m_originShelterGuid = place; OutpostMod.Log.Msg($"{PlaceName(place)}: {f.Kind} {i + 1} is ready in {LeftOf(x)} half days."); }
-            }
-            if (IsDay) Harvest(place, f, craft);
-        }
+        /// Planned for this slot in this phase, and not begun.
+        static bool PlannedIn(Il2CppDRS.Model.Environment.Interactables.DelayedCraftingModuleModel craft, int slot) => craft?.m_selectedExchangeGuids is { } ids && slot < ids.Count && !Nothing(ids[slot]) && GrowsIn(craft, slot) == null;
 
         static int LeftOf(ExchangeOperation x) => Math.Max(0, x.m_model.m_cyclesRequired - x.m_model.m_assignedCyclesPassed);
 
-        /// Somebody died or left before the work was done: as at every other station, what they took along comes back.
-        static void Lost(Remote r)
-        {
-            var jobs = r.Module.m_model.m_operationsSlots; var ops = game.m_operationsManager;
-            for (int i = 0; i < jobs.Count; i++)
-            {
-                if (Nothing(jobs[i])) continue; bool there = false;
-                if (ops.m_operationsDict.TryGetValue(jobs[i], out var o) && o?.TryCast<InteractableOperation>()?.m_interactableOperationModel?.m_assignedSurvivorIds is { } ids) for (int k = 0; k < ids.Count; k++) there |= !Nothing(ids[k]);
-                if (there) continue; ops.TryRemoveOperation(jobs[i]); jobs[i] = default; r.Station.OnOperationSlotCleared(i);
-            }
-        }
-
-        /// The day begins: what is ready is brought to where you live, by the game's own way of doing it, so it is on the card with the results of the night.
-        static void Harvest(SerializableGuid place, Facility f, Il2CppDRS.Model.Environment.Interactables.DelayedCraftingModuleModel craft)
-        {
-            for (int i = 0; i < craft.m_selectedOperationGuids.Count; i++)
-            {
-                if (GrowsIn(craft, i) is not { } x || LeftOf(x) > 0) continue;
-                x.m_model.m_originShelterGuid = Places.CurrentShelterLocationGuid; x.Cast<IOperation>().OnCyclesProgressed();
-                if (!x.m_model.m_hasProduced) { x.m_model.m_originShelterGuid = place; OutpostMod.Log.Error($"{f.Kind} {i + 1} of {PlaceName(place)} gave nothing."); continue; }
-                craft.m_selectedOperationGuids[i] = default; if (i < craft.m_selectedExchangeGuids.Count) craft.m_selectedExchangeGuids[i] = default; if (i < craft.m_selectedExchangeDataGuids.Count) craft.m_selectedExchangeDataGuids[i] = default; if (i < craft.m_usedItems.Count) craft.m_usedItems[i]?.Clear();
-                OutpostMod.Log.Msg($"The harvest of {f.Kind} {i + 1} of {PlaceName(place)} is home.");
-            }
-        }
-
         // ---------- moving to another shelter ----------
 
-        static ShelterLocation movesFrom;
-        static void MovePrefix() { if (Guest) return; try { FindPosts(); foreach (var s in Workers()) if (PostOf(s, out var p, out var f)) CallBack(s, BodyOf(s), p, f); movesFrom = game.m_locationsManager.CurrentShelterLocation; } catch (Exception e) { OutpostMod.Complain("Moving: " + e); } }
+        static SerializableGuid movesFrom; static SerializableGuid[] movesWith;
+        static void MovePrefix() { try { FindPosts(); movesFrom = home; movesWith = posts.ToArray(); } catch (Exception e) { OutpostMod.Complain("Moving: " + e); } }
 
-        /// Seeds and water for what grows at the outposts are kept where you live until the harvest. They move along.
+        /// The game has called everybody back. What grows at the outposts belongs to the new shelter now, also if that was an outpost itself.
         static void MovePostfix()
         {
             try
             {
-                var from = movesFrom; movesFrom = null; if (Guest) return; var to = game.m_locationsManager.CurrentShelterLocation; if (from == null || to == null || Same(from.Guid, to.Guid)) return;
-                foreach (var p in posts) foreach (var f in FacilitiesOf(p)) for (int i = 0; CraftOf(p, f) is { } craft && i < craft.m_selectedOperationGuids.Count; i++)
-                    if (GrowsIn(craft, i) is { } x && game.m_balancingData.m_shelterStationsBalancingData.GetRecipeDefinitionForId<DelayedRecipeDefinition>(x.m_model.m_exchangeRecipeDefinitionGuid) is { } recipe && recipe.GetExchangeDataForGuid(x.m_model.m_exchangeDataGuid, out _)?.m_inputs is { } inputs)
-                        for (int k = 0; k < inputs.Count; k++) if (inputs[k]?.TryCast<Il2CppDRS.Database.Items.ItemExchangeData>()?.m_items is { } items) for (int n = 0; n < items.Count; n++) Bring(from.m_reserveInventory, to.m_reserveInventory, items[n].ItemDefinitionGuid, items[n].ItemCount);
+                var with = movesWith; movesWith = null; var to = Places.CurrentShelterLocationGuid; if (with == null || Same(movesFrom, to)) return;
+                foreach (var p in with) foreach (var f in FacilitiesOf(p)) for (int i = 0; CraftOf(p, f) is { } craft && i < craft.m_selectedOperationGuids.Count; i++) if (GrowsIn(craft, i) is { } x && Same(x.m_model.m_originShelterGuid, movesFrom)) GrowsFor(x, movesFrom, to);
                 FindPosts();
             }
             catch (Exception e) { OutpostMod.Log.Error("Moving: " + e); }
@@ -183,7 +189,7 @@ namespace ITDOutpost
 
         static void Bring(Inventory from, Inventory to, SerializableGuid item, int count)
         {
-            int had = to.CountTotal(item); if (!from.TransferDegradableItemAmountsToOther(item, count, to, false, false) || to.CountTotal(item) < had + count) from.TransferAmountToOther(to, item, had + count - to.CountTotal(item), -1f, false);
+            count = Math.Min(count, from.CountTotal(item)); if (count <= 0) return; int had = to.CountTotal(item); if (!from.TransferDegradableItemAmountsToOther(item, count, to, false, false) || to.CountTotal(item) < had + count) from.TransferAmountToOther(to, item, had + count - to.CountTotal(item), -1f, false);
         }
     }
 }

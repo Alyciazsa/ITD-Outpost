@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3 (31 December 2026)
+
+- The harvest comes home as soon as it is ready, also at Night. Before, it waited for the next Day
+- The garden, water collector and distillery of an outpost are now real places to work of your shelter. The game itself does the work, the growing, the harvest and calling somebody back
+- Which shelter has a garden, a water collector or a distillery is read from the game
+- Two players: growing and the harvest are the game's own work in both games, and who works where is told by Dead Together, the same as at home
+- Saved games from older versions go on: who works at an outpost and what grows there is taken over
+
 ## 1.0.2 (30 December 2026)
 
 - Fixed: zombies could come back to an outpost when the days got harder (from about day 20), and then nobody could move in. An outpost stays empty now

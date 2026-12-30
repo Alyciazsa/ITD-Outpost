@@ -19,16 +19,17 @@ namespace ITDOutpost
     /// Two players with the co-op mod "Dead Together". This mod does not need it and only talks to it when it is there.
     /// The host has the outposts. Player 2 plays in a copy of the host's world, sees them there, and can send the survivor they play:
     /// they plan it in their copy, and when they close the window the host's game does the same for real, or says why not.
-    /// Whatever changes at an outpost is told to player 2. Time only goes by on the host's PC.
+    /// Who works where is told by Dead Together, the same as for every other place to work. This mod tells which shelters are outposts and what is planned or given up there.
+    /// Growing and the harvest are the game's own work in both games, as in the garden at home.
     /// </summary>
     static unsafe partial class Outpost
     {
         const byte Letter = 241; // Dead Together leaves numbers it does not know alone. 240 is AI Friend
-        enum Mail : byte { Ask, State, Use, Answer, Back }
+        enum Mail : byte { Ask = 10, State, Use, Answer, Back } // up to 4: Outpost 1.0.2 and older
 
         static bool lookedForCoop; static Type online;
         static FieldInfo cLink, cRole;
-        static AccessTools.FieldRef<bool> cTrip, cLive, cWatching, cForced; static AccessTools.FieldRef<int> cWorld; static AccessTools.FieldRef<float> cNextRoster, cNextRefusal;
+        static AccessTools.FieldRef<bool> cTrip, cLive, cWatching, cForced; static AccessTools.FieldRef<int> cWorld; static AccessTools.FieldRef<bool> cJobsNew; static AccessTools.FieldRef<float> cNextRoster, cNextRefusal, cNextStations;
         static AccessTools.FieldRef<SerializableGuid> cGuest; static AccessTools.FieldRef<List<SerializableGuid>> cAsleep; static AccessTools.FieldRef<Dictionary<string, SerializableGuid>> cBedOf;
         static Action cRelease; static Action<SerializableGuid> cTake; static Func<bool> cInShelter; static Func<SerializableGuid, bool> cWake; static Action<string> cSay;
 
@@ -50,10 +51,11 @@ namespace ITDOutpost
                 MethodInfo Find(string name, int inputs) => t.GetMethods(All).FirstOrDefault(m => m.Name == name && !m.IsGenericMethod && m.GetParameters().Length == inputs) ?? throw new MissingMethodException(name);
                 T Call<T>(string name, int inputs) where T : Delegate => (T)Find(name, inputs).CreateDelegate(typeof(T));
                 cLink = Field("link"); cRole = Field("role"); cTrip = Ref<bool>("trip"); cLive = Ref<bool>("worldLive"); cWatching = Ref<bool>("watching"); cForced = Ref<bool>("forced"); cWorld = Ref<int>("worldId");
-                cNextRoster = Ref<float>("nextRoster"); cNextRefusal = Ref<float>("nextRefusal"); cGuest = Ref<SerializableGuid>("guestSurvivor"); cAsleep = Ref<List<SerializableGuid>>("asleep"); cBedOf = Ref<Dictionary<string, SerializableGuid>>("bedOf");
+                cJobsNew = Ref<bool>("jobsNew"); cNextStations = Ref<float>("nextStations"); cNextRoster = Ref<float>("nextRoster"); cNextRefusal = Ref<float>("nextRefusal"); cGuest = Ref<SerializableGuid>("guestSurvivor"); cAsleep = Ref<List<SerializableGuid>>("asleep"); cBedOf = Ref<Dictionary<string, SerializableGuid>>("bedOf");
                 cRelease = Call<Action>("ReleasePuppetOnly", 0); cTake = Call<Action<SerializableGuid>>("TakeOrWatch", 1); cInShelter = Call<Func<bool>>("InShelter", 0); cWake = Call<Func<SerializableGuid, bool>>("Wake", 1);
                 var mod = t.Assembly.GetType("ITDCoop.CoopMod"); var say = mod.GetMethod("Say", All, null, new[] { typeof(string) }, null) ?? throw new MissingMethodException("Say"); cSay = (Action<string>)say.CreateDelegate(typeof(Action<string>));
                 harmony.Patch(Find("Read", 2), Mine(nameof(ReadPrefix)));
+                harmony.Patch(Find("ApplyJobs", 0), Mine(nameof(JobsPrefix)));
                 harmony.Patch(Find("PromptWords", 0), null, Mine(nameof(PromptPostfix)));
                 harmony.Patch(say, Mine(nameof(SaysPrefix)));
                 harmony.Patch(AccessTools.Method(typeof(DelayedCraftingStation), nameof(DelayedCraftingStation.StopCrafting)), Mine(nameof(StopsPrefix)));
@@ -117,7 +119,7 @@ namespace ITDOutpost
             const string No = "That is not possible now."; FindPosts();
             if (!Same(id, cGuest()) || !IsPost(place) || FacilitiesOf(place).FirstOrDefault(x => x.Kind == kind) is not { } f || game.m_survivorManager.GetSurvivorById(id) is not { } who || BodyOf(who) is not { } body || RemoteOf(place, f) is not { } r) return No;
             if (WorkerAt(place) is { } other) return $"{Tools.NameOf(other)} already works there."; if (Same(openAt, place) && FlowManager.Instance?.ActiveState?.name?.StartsWith("DelayedCrafting") == true) return "The host is planning there right now. Try again in a moment.";
-            var craft = CraftOf(place, f); if (slot >= craft.m_selectedOperationGuids.Count || !Nothing(craft.m_selectedOperationGuids[slot]) || !Nothing(craft.m_selectedExchangeGuids[slot])) return "Something else is in work there.";
+            var craft = CraftOf(place, f); if (slot >= craft.m_selectedOperationGuids.Count || GrowsIn(craft, slot) != null || PlannedIn(craft, slot)) return "Something else is in work there.";
             var what = new Il2CppDRS.Game.Public.RecipeAndExchangeId(recipe, exchange); if (!r.Station.IsRecipeCraftable(what)) return "The materials for it are gone.";
             // the game works with the survivor that is played, so for this moment that is player 2's. The station has to look who stands at it, else it knows none of its recipes (they ask for skills)
             var people = game.m_playableCharacterManager; var mine = people.m_selectedCharacterRootCache; cForced() = true;
@@ -132,17 +134,17 @@ namespace ITDOutpost
             Tell($"Player 2 sent {Tools.NameOf(who)} to {PlaceName(place)}."); return null;
         }
 
-        /// The outposts, who is there, and what is in every slot.
+        /// The outposts, and what is in every slot: nothing, something planned, or something that grows.
         static byte[] StateNow()
         {
             FindPosts(); var m = new MemoryStream(); var w = new BinaryWriter(m); w.Write((byte)posts.Count);
             foreach (var p in posts)
             {
-                Write(w, p); var who = WorkerAt(p); Facility at = null; if (who != null) PostOf(who, out _, out at); Write(w, who?.m_guid ?? default); w.Write((byte)(at?.Kind ?? 0)); w.Write((byte)(who == null ? 0 : SeatOf(p, at, who)));
+                Write(w, p);
                 foreach (var f in FacilitiesOf(p))
                 {
                     var c = CraftOf(p, f); int n = c?.m_selectedOperationGuids.Count ?? 0; w.Write((byte)n);
-                    for (int i = 0; i < n; i++) { var x = GrowsIn(c, i); w.Write((byte)(x != null ? 1 + LeftOf(x) : 0)); Write(w, x?.m_model.m_exchangeRecipeDefinitionGuid ?? c.m_selectedExchangeGuids[i]); Write(w, x?.m_model.m_exchangeDataGuid ?? c.m_selectedExchangeDataGuids[i]); }
+                    for (int i = 0; i < n; i++) { var x = GrowsIn(c, i); bool plan = PlannedIn(c, i); w.Write((byte)(x != null ? 2 : plan ? 1 : 0)); Write(w, x?.m_model.m_exchangeRecipeDefinitionGuid ?? (plan ? c.m_selectedExchangeGuids[i] : default)); Write(w, x?.m_model.m_exchangeDataGuid ?? (plan ? c.m_selectedExchangeDataGuids[i] : default)); }
                 }
             }
             return m.ToArray();
@@ -152,7 +154,7 @@ namespace ITDOutpost
         // ---------- player 2 ----------
 
         static byte[] heard; static int askedWorld = -1; static float waitTill; static SerializableGuid sent;
-        static bool applying;
+        static bool applying; static float jobsAfter;
         static SerializableGuid openAt; // the outpost whose window was opened last
 
         static void UpdateCoop()
@@ -180,52 +182,47 @@ namespace ITDOutpost
         {
             if (Nothing(sent) || !Nothing(who) && !Same(who, sent)) return; var s = game.m_survivorManager.GetSurvivorById(sent); sent = default; if (s == null) return;
             if (no.Length > 0) { if (PostOf(s, out var p, out var f)) CallBack(s, BodyOf(s), p, f); Tell(no); return; }
-            PostOf(s, out var place, out _); cTake(default); Tell($"{Tools.NameOf(s)} works at {PlaceName(place)} now. You are watching. Pick another one with the switch keys.");
+            PostOf(s, out var place, out _); jobsAfter = Time.realtimeSinceStartup + 1f; cTake(default); Tell($"{Tools.NameOf(s)} works at {PlaceName(place)} now. You are watching. Pick another one with the switch keys.");
         }
+
+        /// The places to work have changed: Dead Together looks at them at once, and at the host's jobs once more.
+        static void LookAgain() { if (online == null) return; cNextStations() = 0f; if (Guest) cJobsNew() = true; }
+
+        /// While the survivor of player 2 is planned for an outpost and the host has not answered, the host's jobs wait: they don't know of it yet.
+        static bool JobsPrefix()
+        {
+            try { return !Guest || Time.realtimeSinceStartup >= jobsAfter && (cWatching() || game.m_survivorManager.GetSurvivorById(cGuest()) is not { } me || !WorksAway(me)); }
+            catch (Exception e) { OutpostMod.Complain("The host's jobs: " + e); return true; }
+        }
+
+        static Il2CppSystem.Collections.Generic.IReadOnlyList<Il2CppDRS.Model.Summary.ItemAndCountModel> NoItems => new Il2CppSystem.Collections.Generic.List<Il2CppDRS.Model.Summary.ItemAndCountModel>().Cast<Il2CppSystem.Collections.Generic.IReadOnlyList<Il2CppDRS.Model.Summary.ItemAndCountModel>>();
 
         /// Makes the copy of player 2 like the host's world.
         static void Apply(BinaryReader r)
         {
-            var all = new List<(SerializableGuid Place, SerializableGuid Who, Kind At, int Seat, (int Left, SerializableGuid Recipe, SerializableGuid Exchange)[][] Slots)>();
-            for (int n = r.ReadByte(); n > 0; n--)
-            {
-                var p = ReadId(r); var who = ReadId(r); var at = (Kind)r.ReadByte(); int seat = r.ReadByte();
-                all.Add((p, who, at, seat, FacilitiesOf(p).Select(_ => Enumerable.Range(0, r.ReadByte()).Select(_ => ((int)r.ReadByte(), ReadId(r), ReadId(r))).ToArray()).ToArray()));
-            }
+            var all = new List<(SerializableGuid Place, (int What, SerializableGuid Recipe, SerializableGuid Exchange)[][] Slots)>();
+            for (int n = r.ReadByte(); n > 0; n--) { var p = ReadId(r); all.Add((p, FacilitiesOf(p).Select(_ => Enumerable.Range(0, r.ReadByte()).Select(_ => ((int)r.ReadByte(), ReadId(r), ReadId(r))).ToArray()).ToArray())); }
             FindPosts(); foreach (var p in posts.ToArray()) if (!all.Any(x => Same(x.Place, p))) GiveUp(p);
             foreach (var x in all) if (!IsPost(x.Place) && ShelterOf(x.Place) is { } m) { m.m_persistedEvents.Add(Mark); OpenPlacesAround(x.Place); }
-            FindPosts();
+            FindPosts(); BringThings();
             foreach (var x in all)
             {
                 var things = FacilitiesOf(x.Place);
-                if (WorkerAt(x.Place) is { } there && PostOf(there, out _, out var at))
-                {
-                    var c = CraftOf(x.Place, at); int seat = SeatOf(x.Place, at, there); var want = x.Slots[Array.IndexOf(things, at)]; bool same = Same(there.m_guid, x.Who) && at.Kind == x.At && seat == x.Seat && seat < want.Length && Same(want[seat].Recipe, c.m_selectedExchangeGuids[seat]) && Same(want[seat].Exchange, c.m_selectedExchangeDataGuids[seat]);
-                    if (!same) CallBack(there, BodyOf(there), x.Place, at);
-                }
                 for (int i = 0; i < things.Length; i++)
                 {
-                    var c = CraftOf(x.Place, things[i]); for (int k = 0; c != null && k < c.m_selectedOperationGuids.Count; k++)
+                    if (CraftOf(x.Place, things[i]) is not { } c || RemoteOf(x.Place, things[i]) is not { } remote) continue;
+                    for (int k = 0; k < c.m_selectedOperationGuids.Count; k++)
                     {
                         var want = k < x.Slots[i].Length ? x.Slots[i][k] : default; var g = GrowsIn(c, k);
-                        if (g != null && (want.Left == 0 || !Same(want.Recipe, g.m_model.m_exchangeRecipeDefinitionGuid))) { RemoteOf(x.Place, things[i])?.Station.StopCrafting(k, 0); g = null; }
-                        if (want.Left == 0) continue; g ??= Grow(x.Place, things[i], k, want.Recipe, want.Exchange); if (g != null) g.m_model.m_assignedCyclesPassed = g.m_model.m_cyclesRequired - (want.Left - 1);
+                        if (g != null && (want.What != 2 || !Same(want.Recipe, g.m_model.m_exchangeRecipeDefinitionGuid))) { remote.Station.StopCrafting(k, 0); g = null; }
+                        // the copy of a new phase does the phase's work before the things of the shelter are there, so nothing begins to grow by itself. The game's own step does it now
+                        if (want.What == 2 && g == null) { c.SetSelectedExchange(want.Recipe, want.Exchange, k, NoItems); remote.Station.ProcessWorkOnSlot(k, null); g = GrowsIn(c, k); if (g == null) OutpostMod.Log.Warning($"{things[i].Kind} {k + 1} of {PlaceName(x.Place)} is in work in the host's game, but not in this copy."); }
+                        if (want.What != 1) { if (PlannedIn(c, k)) remote.Station.ClearExchangeRecipeGuidAndItems(k); }
+                        else if (!PlannedIn(c, k) || !Same(want.Recipe, c.m_selectedExchangeGuids[k]) || !Same(want.Exchange, c.m_selectedExchangeDataGuids[k])) // the materials are taken in the host's game
+                            c.SetSelectedExchange(want.Recipe, want.Exchange, k, NoItems);
                     }
                 }
-                if (Nothing(x.Who) || WorkerAt(x.Place) != null || things.FirstOrDefault(t => t.Kind == x.At) is not { } f || game.m_survivorManager.GetSurvivorById(x.Who) is not { } who || BodyOf(who) is not { } body || RemoteOf(x.Place, f) is not { } remote) continue;
-                var slot = x.Slots[Array.IndexOf(things, f)][x.Seat]; remote.Module.Cast<Il2CppDRS.Game.Environment.Interactable.Module.AssignmentModule.IInteractableAssignmentModule>().AssignCharacter(body, x.Seat, 0);
-                CraftOf(x.Place, f).SetSelectedExchange(slot.Recipe, slot.Exchange, x.Seat, new Il2CppSystem.Collections.Generic.List<Il2CppDRS.Model.Summary.ItemAndCountModel>().Cast<Il2CppSystem.Collections.Generic.IReadOnlyList<Il2CppDRS.Model.Summary.ItemAndCountModel>>()); // the materials are taken in the host's world
-                OutpostMod.Log.Msg($"In the host's world {Tools.NameOf(who)} works at {PlaceName(x.Place)}.");
             }
-        }
-
-        /// Lets the same grow in the copy of player 2, made the way the station does it. The host's world is sent before the work of the half day is done.
-        static ExchangeOperation Grow(SerializableGuid place, Facility f, int slot, SerializableGuid recipe, SerializableGuid exchange)
-        {
-            if (RemoteOf(place, f) is not { } r || CraftOf(place, f) is not { } craft || !Nothing(craft.m_selectedOperationGuids[slot]) || r.Station.m_shelterStationBalancing.GetRecipeDefinitionForId<Il2CppDRS.Database.ShelterStations.DelayedRecipeDefinition>(recipe) is not { } what) return null;
-            var id = SerializableGuid.NewGuid(); var model = new Il2CppDRS.Model.Operation.ExchangeOperationModel(id, what.RequiredCycles, recipe, exchange, place);
-            var made = new ExchangeOperation(model, r.Station.m_shelterStationBalancing, r.Station.m_cycleEventsResultsModel, r.Station.m_locationsManager); if (!game.m_operationsManager.TryAddNewOperation(made.Cast<IOperation>(), model)) return null;
-            craft.SetSelectedOperation(id, slot); OutpostMod.Log.Msg($"In the host's world {f.Kind} {slot + 1} of {PlaceName(place)} is in work."); return made;
         }
 
         /// What grows at an outpost is given up only by the host.
