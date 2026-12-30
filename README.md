@@ -3,13 +3,13 @@
 ![The Outpost tab on the map](docs/outpost-tab.jpg)
 
 A second shelter that you don't live in, for *Into the Dead: Our Darkest Days*. One survivor works in its garden, water collector or distillery from your map table, the places around it come into reach, and your shelter has room for more survivors.
-Works alone in single player, and with two players together with [Dead Together](https://github.com/Alyciazsa/Dead-Together).
+Works alone in single player, and with two players together with [Dead Together](https://github.com/Alyciazsa/ITD-Dead-Together).
 
 | | |
 |---|---|
 | Version | 1.0.1 ([changelog](CHANGELOG.md)) |
 | Game version | 0.20.1 |
-| Download | not on Nexus Mods yet, see [Build it yourself](#build-it-yourself) |
+| Download | [ITDOutpost.dll](https://github.com/Alyciazsa/ITD-Outpost/releases/latest) under Releases, not on Nexus Mods yet |
 | Mod loader | MelonLoader 0.7.5 with the .NET 6 Desktop Runtime x64 |
 
 ## How it works
@@ -42,7 +42,7 @@ The tab uses `R`, `F`, `X` and `C`, or the gamepad buttons that are shown on it.
 ## Install
 
 1. Install the [.NET 6 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/6.0) and [MelonLoader 0.7.5](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.5). Start the game once and close it.
-2. Put `ITDOutpost.dll` into the `Mods` folder of the game.
+2. Download `ITDOutpost.dll` from [Releases](https://github.com/Alyciazsa/ITD-Outpost/releases/latest) and put it into the `Mods` folder of the game.
 3. For another language than English and Thai, make the folder `Mods\Outpost` and copy [Translation.txt](src/data/Translation.txt) into it, for example as `Translation French.txt`. Change the part after the ` : ` in each line. The file is read again when you open the map.
 
 ## Build it yourself
@@ -76,7 +76,7 @@ This repository has no files of the game. The test tools are not part of it.
 | Folder | What |
 |---|---|
 | `src` | the mod |
-| `shared` | parts that [Dead Together](https://github.com/Alyciazsa/Dead-Together) and [AI Friend](https://github.com/Alyciazsa/AI-Friend) use too |
+| `shared` | parts that [Dead Together](https://github.com/Alyciazsa/ITD-Dead-Together) and [AI Friend](https://github.com/Alyciazsa/ITD-AI-Friend) use too |
 | `docs` | the picture above |
 
 ## Good to know
